@@ -291,104 +291,105 @@ M 3.7,37.88,15.53,2026-07-04 17:46,3.7,Stretto di Messina,10.0`;
       document.getElementById('downloadKmlBtn').className = "w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 px-4 rounded-lg font-semibold text-sm transition-colors cursor-pointer flex items-center justify-center gap-2";
     }
 
-    function parseInput() {
-      const inputText = document.getElementById('coordsInput').value.trim();
-      if (!inputText) {
-        showToast("Inserisci del testo!");
-        return;
-      }
-      
-      const filterDay = document.getElementById('filterDay').value.trim();
-      parsedPoints = [];
-      if (leafletAvailable) markersGroup.clearLayers();
+   function parseInput() {
+  const inputText = document.getElementById('coordsInput').value.trim();
+  if (!inputText) {
+    showToast("Inserisci del testo!");
+    return;
+  }
+  
+  const filterDay = document.getElementById('filterDay').value.trim();
+  parsedPoints = [];
+  if (leafletAvailable) markersGroup.clearLayers();
 
-      // Parsing KML
-      if (inputText.includes('<kml') || inputText.includes('<Placemark>')) {
-        const xmlDoc = new DOMParser().parseFromString(inputText, "text/xml");
-        const placemarks = xmlDoc.getElementsByTagName("Placemark");
-        for (let i = 0; i < placemarks.length; i++) {
-          const pm = placemarks[i];
-          const name = pm.getElementsByTagName("name")[0]?.textContent.trim() || `Punto ${i+1}`;
-          const coords = pm.getElementsByTagName("coordinates")[0]?.textContent.trim().split(',');
-          if (coords && coords.length >= 2) {
-            const lon = parseFloat(coords[0]);
-            const lat = parseFloat(coords[1]);
-            if (!isNaN(lat) && !isNaN(lon)) parsedPoints.push({ lat, lon, name, voce: null, value: null, data: null });
-          }
-        }
-      } else {
-        // Parsing CSV
-        const lines = inputText.split('\n');
-        lines.forEach((line, idx) => {
-          if (!line.trim() || line.startsWith('Nome,')) return;
-          const parts = line.split(/[,;\t]+/).map(p => p.trim());
-          let lat, lon, name, value = null, voce = null, data = null;
-
-          // Formato: Nome,Lat,Lon,Data,Voce,Fks,Area,Valore (rilievi)
-          // Esempio: N4/N5: 15,36.97,14.65,2026-07-10,Stress tettonico,1.027,N4/N5,15
-          if (parts.length >= 8 && parts[3] && /^\d{4}-\d{2}-\d{2}/.test(parts[3])) {
-            name = parts[0];
-            lat = parseFloat(parts[1]);
-            lon = parseFloat(parts[2]);
-            data = parts[3].slice(0, 10);
-            voce = parts[4];
-            value = parseFloat(parts[7]);
-          }
-          // Formato: Nome,Lat,Lon,Data e ora,Magnitudo,Zona,Profondità (terremoti INGV)
-          // Esempio: M 2.4,44.36,11.04,2026-07-01 06:54,2.4,4 km E Zocca (MO),8.0
-          else if (parts.length >= 7 && parts[3] && /^\d{4}-\d{2}-\d{2}/.test(parts[3])) {
-            name = parts[0];
-            lat = parseFloat(parts[1]);
-            lon = parseFloat(parts[2]);
-            data = parts[3].slice(0, 10);
-            value = parseFloat(parts[4]);
-            voce = 'INGV';
-          }
-          // Formato legacy: lat, lon, nome, Valore X
-          else if (!isNaN(parseFloat(parts[0])) && parts.length >= 3) {
-            lat = parseFloat(parts[0]);
-            lon = parseFloat(parts[1]);
-            name = parts[2] || `Punto ${idx+1}`;
-            for (let i = 3; i < parts.length; i++) {
-              const m = parts[i].match(/valore\s*(\d+(\.\d+)?)/i);
-              if (m) { value = parseFloat(m[1]); break; }
-            }
-          }
-          // Formato legacy: nome, lat, lon, Valore X
-          else if (parts.length >= 3 && !isNaN(parseFloat(parts[1]))) {
-            name = parts[0];
-            lat = parseFloat(parts[1]);
-            lon = parseFloat(parts[2]);
-            for (let i = 3; i < parts.length; i++) {
-              const m = parts[i].match(/valore\s*(\d+(\.\d+)?)/i);
-              if (m) { value = parseFloat(m[1]); break; }
-            }
-          }
-
-          if (!isNaN(lat) && !isNaN(lon)) {
-            parsedPoints.push({ lat, lon, name, value, voce, data });
-          }
-        });
-      }
-
-      // Applica filtro per giorno
-      if (filterDay) {
-        parsedPoints = parsedPoints.filter(p => {
-          if (!p.data) return true;
-          return p.data === filterDay;
-        });
-      }
-
-      if (parsedPoints.length > 0) {
-        updatePointsUI();
-        if (leafletAvailable) drawMapElements();
-        enableDownloadBtns();
-        showToast(`${parsedPoints.length} punti caricati${filterDay ? ' per ' + filterDay : ''}.`);
-      } else {
-        showToast("Nessun punto trovato.");
+  // Parsing KML
+  if (inputText.includes('<kml') || inputText.includes('<Placemark>')) {
+    const xmlDoc = new DOMParser().parseFromString(inputText, "text/xml");
+    const placemarks = xmlDoc.getElementsByTagName("Placemark");
+    for (let i = 0; i < placemarks.length; i++) {
+      const pm = placemarks[i];
+      const name = pm.getElementsByTagName("name")[0]?.textContent.trim() || `Punto ${i+1}`;
+      const coords = pm.getElementsByTagName("coordinates")[0]?.textContent.trim().split(',');
+      if (coords && coords.length >= 2) {
+        const lon = parseFloat(coords[0]);
+        const lat = parseFloat(coords[1]);
+        if (!isNaN(lat) && !isNaN(lon)) parsedPoints.push({ lat, lon, name, voce: null, value: null, data: null });
       }
     }
+  } else {
+    // Parsing CSV
+    const lines = inputText.split('\n');
+    lines.forEach((line, idx) => {
+      if (!line.trim() || line.startsWith('Nome,')) return;
+      const parts = line.split(/[,;\t]+/).map(p => p.trim());
+      let lat, lon, name, value = null, voce = null, data = null;
 
+      // Formato: Nome: Valore,Lat,Lon,Data,Voce,Fks,Area,Valore (rilievi)
+      // Esempio: N4/N5: 15,36.97,14.65,2026-07-10,Stress tettonico,1.027,N4/N5,15
+      if (parts.length >= 8 && parts[3] && /^\d{4}-\d{2}-\d{2}/.test(parts[3])) {
+        // Pulisci il nome: rimuovi ": XX" se presente
+        name = parts[0].replace(/:\s*\d+(\.\d+)?$/, '').trim();
+        lat = parseFloat(parts[1]);
+        lon = parseFloat(parts[2]);
+        data = parts[3].slice(0, 10);
+        voce = parts[4];
+        value = parseFloat(parts[7]);
+      }
+      // Formato: Nome,Lat,Lon,Data e ora,Magnitudo,Zona,Profondità (terremoti INGV)
+      // Esempio: M 2.4,44.36,11.04,2026-07-01 06:54,2.4,4 km E Zocca (MO),8.0
+      else if (parts.length >= 7 && parts[3] && /^\d{4}-\d{2}-\d{2}/.test(parts[3])) {
+        name = parts[0];
+        lat = parseFloat(parts[1]);
+        lon = parseFloat(parts[2]);
+        data = parts[3].slice(0, 10);
+        value = parseFloat(parts[4]);
+        voce = 'INGV';
+      }
+      // Formato legacy: lat, lon, nome, Valore X
+      else if (!isNaN(parseFloat(parts[0])) && parts.length >= 3) {
+        lat = parseFloat(parts[0]);
+        lon = parseFloat(parts[1]);
+        name = parts[2] || `Punto ${idx+1}`;
+        for (let i = 3; i < parts.length; i++) {
+          const m = parts[i].match(/valore\s*(\d+(\.\d+)?)/i);
+          if (m) { value = parseFloat(m[1]); break; }
+        }
+      }
+      // Formato legacy: nome, lat, lon, Valore X
+      else if (parts.length >= 3 && !isNaN(parseFloat(parts[1]))) {
+        name = parts[0];
+        lat = parseFloat(parts[1]);
+        lon = parseFloat(parts[2]);
+        for (let i = 3; i < parts.length; i++) {
+          const m = parts[i].match(/valore\s*(\d+(\.\d+)?)/i);
+          if (m) { value = parseFloat(m[1]); break; }
+        }
+      }
+
+      if (!isNaN(lat) && !isNaN(lon)) {
+        parsedPoints.push({ lat, lon, name, value, voce, data });
+      }
+    });
+  }
+
+  // Applica filtro per giorno
+  if (filterDay) {
+    parsedPoints = parsedPoints.filter(p => {
+      if (!p.data) return true;
+      return p.data === filterDay;
+    });
+  }
+
+  if (parsedPoints.length > 0) {
+    updatePointsUI();
+    if (leafletAvailable) drawMapElements();
+    enableDownloadBtns();
+    showToast(`${parsedPoints.length} punti caricati${filterDay ? ' per ' + filterDay : ''}.`);
+  } else {
+    showToast("Nessun punto trovato.");
+  }
+}
+    
     function updatePointsUI() {
       const container = document.getElementById('pointsList');
       document.getElementById('pointCount').innerText = parsedPoints.length;
