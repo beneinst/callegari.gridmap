@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rilievi Sismici Luglio 2026 - App Personalizzata</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    #map { height: 500px; }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #1f2937; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 3px; }
+  </style>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans min-h-screen flex flex-col">
+
+  <header class="bg-gray-800 border-b border-gray-700 py-4 px-6 flex items-center justify-between">
+    <div class="flex items-center space-x-3">
+      <svg class="w-8 h-8 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 002 2h2m4.6-2.817A8.986 8.986 0 0012 3a9 9 0 00-5.4 1.6"></path>
+      </svg>
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">Rilievi Sismici Luglio 2026</h1>
+        <p class="text-xs text-gray-400">Stress tettonico · Compressione margini · Terremoti INGV</p>
+      </div>
+    </div>
+    <span class="bg-indigo-900 text-indigo-300 text-xs px-2.5 py-1 rounded-full font-semibold">V3.5 Sismica</span>
+  </header>
+
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 p-6">
+    
+    <div class="lg:col-span-5 flex flex-col space-y-6">
+      
+      <div class="bg-gray-800 p-5 rounded-xl border border-gray-700 shadow-xl flex flex-col space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-semibold flex items-center gap-2">
+            <span class="bg-indigo-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs">1</span>
+            Inserisci i Dati
+          </h2>
+          <button id="loadDemoBtn" class="text-xs text-indigo-400 hover:text-indigo-300 underline">Carica Esempio</button>
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Formato: Nome,Lat,Lon,Data,Voce,Fks,Area,Valore (rilievi) oppure Nome,Lat,Lon,Data,Magnitudo,Zona,Profondità (terremoti INGV)</label>
+          <textarea id="coordsInput" class="w-full h-44 bg-gray-900 border border-gray-700 rounded-lg p-3 text-xs font-mono text-gray-300 focus:outline-none focus:border-indigo-500 custom-scrollbar" placeholder="Esempio rilievo:&#10;N4/N5: 15,36.97,14.65,2026-07-10,Stress tettonico,1.027,N4/N5,15&#10;&#10;Esempio terremoto INGV:&#10;M 2.4,44.36,11.04,2026-07-01 06:54,2.4,4 km E Zocca (MO),8.0"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <button id="parseBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-4 rounded-lg font-medium text-sm transition-colors flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+            Elabora Dati
+          </button>
+          <button id="clearBtn" class="bg-gray-700 hover:bg-gray-600 text-gray-200 py-2 px-4 rounded-lg font-medium text-sm transition-colors">
+            Svuota
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-gray-800 p-5 rounded-xl border border-gray-700 shadow-xl flex flex-col space-y-4">
+        <h2 class="text-lg font-semibold flex items-center gap-2">
+          <span class="bg-indigo-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs">2</span>
+          Filtro per Giorno
+        </h2>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Filtra per data (YYYY-MM-DD). Lascia vuoto per vedere tutti.</label>
+          <input type="text" id="filterDay" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-sm font-mono" placeholder="es. 2026-07-10">
+        </div>
+        <div class="bg-gray-900 p-3 rounded-lg text-xs">
+          <p class="text-gray-400 mb-2">Legenda colori:</p>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full" style="background:#A9C8D6;"></span>
+              <span class="text-gray-300">Stress 5-15</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full" style="background:#ECC3A8;"></span>
+              <span class="text-gray-300">Compr. 5-15</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full" style="background:#4A8AA6;"></span>
+              <span class="text-gray-300">Stress 16-30</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full" style="background:#CC7747;"></span>
+              <span class="text-gray-300">Compr. 16-30</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full" style="background:#174A63;"></span>
+              <span class="text-gray-300">Stress 31-45</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full" style="background:#8A3513;"></span>
+              <span class="text-gray-300">Compr. 31-45</span>
+            </div>
+            <div class="flex items-center gap-2 col-span-2">
+              <span class="w-4 h-4 rounded-full" style="background:#ef4444;"></span>
+              <span class="text-gray-300">Terremoti INGV (M ≥ 2.0)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-gray-800 p-5 rounded-xl border border-gray-700 shadow-xl flex flex-col space-y-4">
+        <h2 class="text-lg font-semibold flex items-center gap-2">
+          <span class="bg-indigo-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs">3</span>
+          Impostazioni Video
+        </h2>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">FPS Video:</label>
+            <select id="fpsSelect" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-sm focus:outline-none">
+              <option value="30" selected>30 FPS</option>
+              <option value="60">60 FPS</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Stile Movimento:</label>
+            <select id="transitionType" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-sm focus:outline-none">
+              <option value="linear" selected>Lineare</option>
+              <option value="smooth">Morbido</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Sosta (sec):</label>
+            <input type="number" id="stayDuration" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-sm focus:outline-none" value="1" min="0" step="0.5">
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Volo (sec):</label>
+            <input type="number" id="flightDuration" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-sm focus:outline-none" value="3" min="1" step="0.5">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Altitudine (m):</label>
+            <input type="number" id="cameraAlt" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-sm focus:outline-none" value="160000" min="500" step="5000">
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Inclinazione (°):</label>
+            <input type="number" id="cameraTilt" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-2 text-sm focus:outline-none" value="0" min="0" max="85">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lg:col-span-7 flex flex-col space-y-6">
+      <div class="bg-gray-800 p-5 rounded-xl border border-gray-700 shadow-xl flex flex-col space-y-4">
+        <h2 class="text-lg font-semibold flex items-center gap-2">
+          <span class="bg-indigo-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs">4</span>
+          Anteprima Mappa
+        </h2>
+        <div id="map" class="rounded-lg border border-gray-700 overflow-hidden z-10"></div>
+        <div class="bg-gray-900 p-3 rounded-lg border border-gray-700">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Punti: <span id="pointCount">0</span></span>
+            <span class="text-xs text-indigo-400 font-mono">Durata: <span id="totalDurationVal">0</span> frame (<span id="totalSecVal">0</span>s)</span>
+          </div>
+          <div id="pointsList" class="flex flex-wrap gap-2 max-h-32 overflow-y-auto custom-scrollbar p-1">
+            <span class="text-xs text-gray-500 italic">Nessun punto caricato.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-gray-800 p-5 rounded-xl border border-gray-700 shadow-xl flex flex-col space-y-4">
+        <h2 class="text-lg font-semibold flex items-center gap-2">
+          <span class="bg-indigo-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs">5</span>
+          Esporta
+        </h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-gray-950 p-4 rounded-lg border border-gray-800 flex flex-col justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-indigo-400 mb-1">PROGETTO .esp</h3>
+              <p class="text-xs text-gray-400 mb-4">Percorso telecamera per Earth Studio</p>
+            </div>
+            <button id="downloadEspBtn" disabled class="w-full bg-gray-700 text-gray-400 py-2.5 px-4 rounded-lg font-semibold text-sm cursor-not-allowed flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+              Scarica .esp
+            </button>
+          </div>
+          <div class="bg-gray-950 p-4 rounded-lg border border-gray-800 flex flex-col justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-emerald-400 mb-1">KML CON COLORI</h3>
+              <p class="text-xs text-gray-400 mb-4">Tutti i punti colorati per fascia</p>
+            </div>
+            <button id="downloadKmlBtn" disabled class="w-full bg-gray-700 text-gray-400 py-2.5 px-4 rounded-lg font-semibold text-sm cursor-not-allowed flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+              Scarica KML
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="fixed bottom-5 right-5 bg-indigo-600 text-white text-sm px-4 py-3 rounded-lg shadow-2xl transition-transform duration-300 transform translate-y-24 opacity-0 z-50 flex items-center space-x-2">
+    <span id="toastMsg">Notifica</span>
+  </div>
+
+  <script>
+    const leafletAvailable = (typeof L !== 'undefined');
+    let map, markersGroup, pathLine, parsedPoints = [], currentZoom = 6;
+
+    const demoData = `N4/N5: 15,36.97,14.65,2026-07-10,Stress tettonico,1.027,N4/N5,15
+N6: 32,37.0,16.2,2026-07-10,Stress tettonico,1.027,N6,32
+M2: 40,37.35,11.7,2026-07-10,Compressione dei margini,1.651,M2,40
+M 2.4,44.36,11.04,2026-07-01 06:54,2.4,4 km E Zocca (MO),8.0
+M 3.7,37.88,15.53,2026-07-04 17:46,3.7,Stretto di Messina,10.0`;
+
+    // FUNZIONE CHIAVE: colore in base a Voce + Valore
+    function getColorForValue(val, voce) {
+      if (val === undefined || val === null) return '#6b7280';
+      
+      // Terremoti INGV: sempre rosso
+      if (voce === 'INGV') return '#ef4444';
+      
+      // Stress tettonico: scala azzurra
+      if (voce === 'Stress tettonico') {
+        if (val <= 15) return '#A9C8D6';
+        if (val <= 30) return '#4A8AA6';
+        return '#174A63';
+      }
+      
+      // Compressione dei margini: scala arancione/marrone
+      if (voce === 'Compressione dei margini') {
+        if (val <= 15) return '#ECC3A8';
+        if (val <= 30) return '#CC7747';
+        return '#8A3513';
+      }
+      
+      return '#6b7280';
+    }
+
+    window.onload = function() {
+      if (leafletAvailable) {
+        map = L.map('map').setView([41.5, 12.5], 6);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap'
+        }).addTo(map);
+        map.on('zoomend', function() {
+          currentZoom = map.getZoom();
+          drawMapElements();
+        });
+        markersGroup = L.layerGroup().addTo(map);
+        pathLine = L.polyline([], {color: '#6366f1', weight: 3, dashArray: '5, 10'}).addTo(map);
+      }
+
+      document.getElementById('loadDemoBtn').addEventListener('click', () => {
+        document.getElementById('coordsInput').value = demoData;
+        showToast("Dati demo caricati!");
+      });
+      document.getElementById('parseBtn').addEventListener('click', parseInput);
+      document.getElementById('clearBtn').addEventListener('click', clearAll);
+      document.getElementById('downloadEspBtn').addEventListener('click', generateAndDownloadEsp);
+      document.getElementById('downloadKmlBtn').addEventListener('click', generateAndDownloadKml);
+      document.getElementById('filterDay').addEventListener('input', () => {
+        if (parsedPoints.length > 0) parseInput();
+      });
+    };
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').innerText = msg;
+      toast.classList.remove('translate-y-24', 'opacity-0');
+      setTimeout(() => toast.classList.add('translate-y-24', 'opacity-0'), 4000);
+    }
+
+    function clearAll() {
+      document.getElementById('coordsInput').value = '';
+      parsedPoints = [];
+      if (leafletAvailable) {
+        markersGroup.clearLayers();
+        if(pathLine) pathLine.setLatLngs([]);
+      }
+      updatePointsUI();
+      disableDownloadBtns();
+      showToast("Dati azzerati.");
+    }
+
+    function disableDownloadBtns() {
+      document.getElementById('downloadEspBtn').disabled = true;
+      document.getElementById('downloadEspBtn').className = "w-full bg-gray-700 text-gray-400 py-2.5 px-4 rounded-lg font-semibold text-sm cursor-not-allowed flex items-center justify-center gap-2";
+      document.getElementById('downloadKmlBtn').disabled = true;
+      document.getElementById('downloadKmlBtn').className = "w-full bg-gray-700 text-gray-400 py-2.5 px-4 rounded-lg font-semibold text-sm cursor-not-allowed flex items-center justify-center gap-2";
+    }
+
+    function enableDownloadBtns() {
+      document.getElementById('downloadEspBtn').disabled = false;
+      document.getElementById('downloadEspBtn').className = "w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 px-4 rounded-lg font-semibold text-sm transition-colors cursor-pointer flex items-center justify-center gap-2";
+      document.getElementById('downloadKmlBtn').disabled = false;
+      document.getElementById('downloadKmlBtn').className = "w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 px-4 rounded-lg font-semibold text-sm transition-colors cursor-pointer flex items-center justify-center gap-2";
+    }
+
+    function parseInput() {
+      const inputText = document.getElementById('coordsInput').value.trim();
+      if (!inputText) {
+        showToast("Inserisci del testo!");
+        return;
+      }
+      
+      const filterDay = document.getElementById('filterDay').value.trim();
+      parsedPoints = [];
+      if (leafletAvailable) markersGroup.clearLayers();
+
+      // Parsing KML
+      if (inputText.includes('<kml') || inputText.includes('<Placemark>')) {
+        const xmlDoc = new DOMParser().parseFromString(inputText, "text/xml");
+        const placemarks = xmlDoc.getElementsByTagName("Placemark");
+        for (let i = 0; i < placemarks.length; i++) {
+          const pm = placemarks[i];
+          const name = pm.getElementsByTagName("name")[0]?.textContent.trim() || `Punto ${i+1}`;
+          const coords = pm.getElementsByTagName("coordinates")[0]?.textContent.trim().split(',');
+          if (coords && coords.length >= 2) {
+            const lon = parseFloat(coords[0]);
+            const lat = parseFloat(coords[1]);
+            if (!isNaN(lat) && !isNaN(lon)) parsedPoints.push({ lat, lon, name, voce: null, value: null, data: null });
+          }
+        }
+      } else {
+        // Parsing CSV
+        const lines = inputText.split('\n');
+        lines.forEach((line, idx) => {
+          if (!line.trim() || line.startsWith('Nome,')) return;
+          const parts = line.split(/[,;\t]+/).map(p => p.trim());
+          let lat, lon, name, value = null, voce = null, data = null;
+
+          // Formato: Nome,Lat,Lon,Data,Voce,Fks,Area,Valore (rilievi)
+          // Esempio: N4/N5: 15,36.97,14.65,2026-07-10,Stress tettonico,1.027,N4/N5,15
+          if (parts.length >= 8 && parts[3] && /^\d{4}-\d{2}-\d{2}/.test(parts[3])) {
+            name = parts[0];
+            lat = parseFloat(parts[1]);
+            lon = parseFloat(parts[2]);
+            data = parts[3].slice(0, 10);
+            voce = parts[4];
+            value = parseFloat(parts[7]);
+          }
+          // Formato: Nome,Lat,Lon,Data e ora,Magnitudo,Zona,Profondità (terremoti INGV)
+          // Esempio: M 2.4,44.36,11.04,2026-07-01 06:54,2.4,4 km E Zocca (MO),8.0
+          else if (parts.length >= 7 && parts[3] && /^\d{4}-\d{2}-\d{2}/.test(parts[3])) {
+            name = parts[0];
+            lat = parseFloat(parts[1]);
+            lon = parseFloat(parts[2]);
+            data = parts[3].slice(0, 10);
+            value = parseFloat(parts[4]);
+            voce = 'INGV';
+          }
+          // Formato legacy: lat, lon, nome, Valore X
+          else if (!isNaN(parseFloat(parts[0])) && parts.length >= 3) {
+            lat = parseFloat(parts[0]);
+            lon = parseFloat(parts[1]);
+            name = parts[2] || `Punto ${idx+1}`;
+            for (let i = 3; i < parts.length; i++) {
+              const m = parts[i].match(/valore\s*(\d+(\.\d+)?)/i);
+              if (m) { value = parseFloat(m[1]); break; }
+            }
+          }
+          // Formato legacy: nome, lat, lon, Valore X
+          else if (parts.length >= 3 && !isNaN(parseFloat(parts[1]))) {
+            name = parts[0];
+            lat = parseFloat(parts[1]);
+            lon = parseFloat(parts[2]);
+            for (let i = 3; i < parts.length; i++) {
+              const m = parts[i].match(/valore\s*(\d+(\.\d+)?)/i);
+              if (m) { value = parseFloat(m[1]); break; }
+            }
+          }
+
+          if (!isNaN(lat) && !isNaN(lon)) {
+            parsedPoints.push({ lat, lon, name, value, voce, data });
+          }
+        });
+      }
+
+      // Applica filtro per giorno
+      if (filterDay) {
+        parsedPoints = parsedPoints.filter(p => {
+          if (!p.data) return true;
+          return p.data === filterDay;
+        });
+      }
+
+      if (parsedPoints.length > 0) {
+        updatePointsUI();
+        if (leafletAvailable) drawMapElements();
+        enableDownloadBtns();
+        showToast(`${parsedPoints.length} punti caricati${filterDay ? ' per ' + filterDay : ''}.`);
+      } else {
+        showToast("Nessun punto trovato.");
+      }
+    }
+
+    function updatePointsUI() {
+      const container = document.getElementById('pointsList');
+      document.getElementById('pointCount').innerText = parsedPoints.length;
+      container.innerHTML = '';
+      
+      if (parsedPoints.length === 0) {
+        container.innerHTML = `<span class="text-xs text-gray-500 italic">Nessun punto.</span>`;
+        document.getElementById('totalDurationVal').innerText = "0";
+        document.getElementById('totalSecVal').innerText = "0";
+        return;
+      }
+
+      const fps = parseInt(document.getElementById('fpsSelect').value);
+      const staySec = parseFloat(document.getElementById('stayDuration').value);
+      const flightSec = parseFloat(document.getElementById('flightDuration').value);
+      const totalSec = (parsedPoints.length * staySec) + ((parsedPoints.length - 1) * flightSec);
+      const totalFrames = Math.ceil(totalSec * fps);
+      document.getElementById('totalDurationVal').innerText = totalFrames;
+      document.getElementById('totalSecVal').innerText = totalSec.toFixed(1);
+
+      parsedPoints.forEach((pt, index) => {
+        const color = getColorForValue(pt.value, pt.voce);
+        const item = document.createElement('span');
+        item.className = "text-xs px-2 py-1 rounded-md border flex items-center gap-1.5";
+        item.style.cssText = `background:${color}22; border-color:${color}; color:${color};`;
+        item.innerHTML = `
+          <span class="w-3 h-3 rounded-full" style="background:${color};"></span>
+          <strong>${pt.name}</strong> 
+          <span class="text-gray-400">${pt.value !== null ? pt.value : ''}</span>
+          ${pt.voce ? `<span class="text-gray-500 text-[10px]">${pt.voce === 'INGV' ? 'INGV' : pt.voce.split(' ')[0]}</span>` : ''}
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function drawMapElements() {
+      if (!leafletAvailable) return;
+      markersGroup.clearLayers();
+      const latlngs = [];
+      const baseSize = Math.max(8, 48 - (currentZoom - 2) * 3);
+
+      parsedPoints.forEach((pt, index) => {
+        const latlng = [pt.lat, pt.lon];
+        latlngs.push(latlng);
+        const color = getColorForValue(pt.value, pt.voce);
+        
+        const size = baseSize;
+        const html = `<div style="
+          background-color:${color}; 
+          width:${size}px; 
+          height:${size}px; 
+          border-radius:50%; 
+          display:flex; 
+          align-items:center; 
+          justify-content:center; 
+          color:white; 
+          font-weight:bold; 
+          font-size:${Math.round(size * 0.4)}px; 
+          border:2px solid white; 
+          box-shadow:0 0 6px rgba(0,0,0,0.5);
+        ">${pt.value !== null ? Math.round(pt.value) : ''}</div>`;
+        
+        const icon = L.divIcon({ html, className: '', iconSize: [size, size], iconAnchor: [size/2, size/2] });
+        const marker = L.marker(latlng, { icon }).addTo(markersGroup);
+        
+        const popupContent = `
+          <strong>${pt.name}</strong><br>
+          Lat: ${pt.lat.toFixed(4)}<br>
+          Lon: ${pt.lon.toFixed(4)}<br>
+          ${pt.value !== null ? `Valore: ${pt.value}<br>` : ''}
+          ${pt.voce ? `Tipo: ${pt.voce}<br>` : ''}
+          ${pt.data ? `Data: ${pt.data}` : ''}
+        `;
+        marker.bindPopup(popupContent);
+      });
+
+      if (pathLine) pathLine.setLatLngs(latlngs);
+      if (latlngs.length > 0) {
+        map.fitBounds(L.latLngBounds(latlngs), { padding: [40, 40] });
+      }
+    }
+
+    function generateAndDownloadEsp() {
+      if (parsedPoints.length === 0) return;
+      const fps = parseInt(document.getElementById('fpsSelect').value);
+      const staySec = parseFloat(document.getElementById('stayDuration').value);
+      const flightSec = parseFloat(document.getElementById('flightDuration').value);
+      const cruiseAlt = parseFloat(document.getElementById('cameraAlt').value);
+      const cameraTilt = parseFloat(document.getElementById('cameraTilt').value);
+      const isLinear = document.getElementById('transitionType').value === 'linear';
+
+      const introPauseSec = 5;
+      const introAltitude = 4700000;
+      const centerLat = 41.5, centerLon = 12.5;
+
+      const totalSec = introPauseSec + flightSec + (parsedPoints.length * staySec) + ((parsedPoints.length - 1) * flightSec);
+      const totalFrames = Math.ceil(totalSec * fps);
+
+      const maxAltRange = 65117481, minAltRange = -500;
+      const introAltRel = (introAltitude - minAltRange) / (maxAltRange - minAltRange);
+      const cruiseAltRel = (cruiseAlt - minAltRange) / (maxAltRange - minAltRange);
+
+      const lonKeyframes = [], latKeyframes = [], altKeyframes = [], rotXKeyframes = [], rotYKeyframes = [];
+      const transNone = { transitionIn: { influence: 0, type: "linear" }, transitionOut: { influence: 0, type: "linear" } };
+      const transFlight = isLinear ? transNone : { transitionIn: { x: -0.0333, y: -0.001, influence: 0.2, type: "auto" }, transitionOut: { x: 0.0333, y: 0.001, influence: 0.2, type: "auto" } };
+
+      const normCenterLon = (centerLon + 180) / 360, normCenterLat = (centerLat + 90) / 180;
+
+      lonKeyframes.push({ time: 0, value: normCenterLon, ...transNone });
+      latKeyframes.push({ time: 0, value: normCenterLat, ...transNone });
+      altKeyframes.push({ time: 0, value: introAltRel, ...transNone });
+      rotXKeyframes.push({ time: 0, value: cameraTilt });
+      rotYKeyframes.push({ time: 0, value: 0 });
+
+      let currentSec = introPauseSec;
+      let timeNorm = currentSec / totalSec;
+      lonKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: normCenterLon });
+      latKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: normCenterLat });
+      altKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: introAltRel });
+      rotXKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: cameraTilt });
+      rotYKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: 0 });
+
+      currentSec += flightSec;
+      timeNorm = currentSec / totalSec;
+      const normFirstLon = (parsedPoints[0].lon + 180) / 360, normFirstLat = (parsedPoints[0].lat + 90) / 180;
+      lonKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: normFirstLon, ...transFlight });
+      latKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: normFirstLat, ...transFlight });
+      altKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: cruiseAltRel, ...transFlight });
+      rotXKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: cameraTilt });
+      rotYKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: 0 });
+
+      for (let i = 0; i < parsedPoints.length; i++) {
+        const pt = parsedPoints[i];
+        const normLon = (pt.lon + 180) / 360, normLat = (pt.lat + 90) / 180;
+        if (i === 0) {
+          if (staySec > 0) {
+            currentSec += staySec;
+            timeNorm = currentSec / totalSec;
+            lonKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: normLon });
+            latKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: normLat });
+            altKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: cruiseAltRel });
+            rotXKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: cameraTilt });
+            rotYKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: 0 });
+          }
+        } else {
+          currentSec += flightSec;
+          timeNorm = currentSec / totalSec;
+          lonKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: normLon, ...transFlight });
+          latKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: normLat, ...transFlight });
+          altKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: cruiseAltRel, ...transFlight });
+          rotXKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: cameraTilt });
+          rotYKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: 0 });
+          if (staySec > 0) {
+            currentSec += staySec;
+            timeNorm = currentSec / totalSec;
+            lonKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: normLon });
+            latKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: normLat });
+            altKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: cruiseAltRel });
+            rotXKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: cameraTilt });
+            rotYKeyframes.push({ time: Number(timeNorm.toFixed(6)), value: 0 });
+          }
+        }
+      }
+
+      lonKeyframes[lonKeyframes.length - 1].time = 1;
+      latKeyframes[latKeyframes.length - 1].time = 1;
+      altKeyframes[altKeyframes.length - 1].time = 1;
+      rotXKeyframes[rotXKeyframes.length - 1].time = 1;
+      rotYKeyframes[rotYKeyframes.length - 1].time = 1;
+
+      const espJson = {
+        modelVersion: 18,
+        settings: {
+          name: "Rilievi Sismici Luglio 2026",
+          frameRate: fps,
+          dimensions: { width: 1920, height: 1080 },
+          duration: totalFrames,
+          timeFormat: "frames"
+        },
+        scenes: [{
+          world: { kmls: [] },
+          animationModel: { roving: false, logarithmic: false, groupedPosition: true },
+          duration: totalFrames,
+          attributes: [
+            {
+              type: "cameraGroup",
+              inTimeline: true,
+              attributes: [
+                {
+                  type: "cameraPositionGroup",
+                  inTimeline: true,
+                  attributes: [
+                    { type: "longitude", value: { relative: normCenterLon }, keyframes: lonKeyframes, inTimeline: true },
+                    { type: "latitude", value: { relative: normCenterLat }, keyframes: latKeyframes, inTimeline: true },
+                    { type: "altitude", value: { maxValueRange: maxAltRange, minValueRange: minAltRange, relative: introAltRel, logarithmic: false }, keyframes: altKeyframes, inTimeline: true }
+                  ]
+                },
+                { type: "cameraTargetEffect", attributes: [ { type: "enabled", value: {} }, { type: "poi", attributes: [ { type: "longitudePOI", value: {} }, { type: "latitudePOI", value: {} }, { type: "altitudePOI", value: { maxValueRange: maxAltRange, minValueRange: minAltRange, logarithmic: false } } ] }, { type: "influence", value: {} } ] },
+                { type: "cameraRotationGroup", inTimeline: true, attributes: [ { type: "rotationX", value: {}, keyframes: rotXKeyframes, inTimeline: true }, { type: "rotationY", value: {}, keyframes: rotYKeyframes, inTimeline: true }, { type: "rotationZ", value: {} } ] },
+                { type: "cameraLensGroup", attributes: [ { type: "fov", value: {} }, { type: "exposure", value: {} }, { type: "aperture", value: {} }, { type: "minFocusLength", value: {} } ] }
+              ]
+            },
+            {
+              type: "environmentGroup",
+              attributes: [
+                { type: "sunGroup", attributes: [ { type: "sunVisibility", value: {} }, { type: "worldTime", value: { relative: 0.5 } } ] },
+                { type: "cloudGroup", attributes: [ { type: "cloudVisibility", value: {} }, { type: "cloudopacity", value: {} }, { type: "cloudheight", value: {} }, { type: "clouddate", value: { relative: 0.0006 } } ] },
+                { type: "starsPlanetsGroup", attributes: [ { type: "starsEnabled", value: {} } ] },
+                { type: "seawaterGroup", attributes: [ { type: "seawater", value: {} }, { type: "influence", value: { relative: 1 } } ] },
+                { type: "buildingsEnabled", value: {} }
+              ]
+            }
+          ]
+        }],
+        cameraExport: { logarithmic: false, modelVersion: 2 },
+        playbackManager: { range: { start: 0, end: totalFrames } }
+      };
+
+      triggerDownload(JSON.stringify(espJson, null, 2), "rilievi_sismici_luglio_2026.esp");
+      showToast("File .esp generato!");
+    }
+
+    function getKmlStyleId(val, voce) {
+      if (voce === 'INGV') return 'seismicStyleINGV';
+      if (voce === 'Stress tettonico') {
+        if (val <= 15) return 'stress1';
+        if (val <= 30) return 'stress2';
+        return 'stress3';
+      }
+      if (voce === 'Compressione dei margini') {
+        if (val <= 15) return 'compr1';
+        if (val <= 30) return 'compr2';
+        return 'compr3';
+      }
+      return 'default';
+    }
+
+    function generateAndDownloadKml() {
+      if (parsedPoints.length === 0) return;
+
+      let placemarksStr = '';
+      parsedPoints.forEach((pt, index) => {
+        const styleId = getKmlStyleId(pt.value, pt.voce);
+        const desc = pt.voce ? `${pt.voce}${pt.value !== null ? ' - Valore: ' + pt.value : ''}` : '';
+        placemarksStr += `    <Placemark>
+      <name>${index + 1}. ${pt.name}</name>
+      <description>${desc}</description>
+      <styleUrl>#${styleId}</styleUrl>
+      <Point>
+        <coordinates>${pt.lon},${pt.lat},0</coordinates>
+      </Point>
+    </Placemark>\n`;
+      });
+
+      const kmlContent = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Rilievi Sismici Luglio 2026</name>
+    <description>Stress tettonico, Compressione dei margini, Terremoti INGV</description>
+    
+    <Style id="stress1">
+      <IconStyle><color>ffd6c8a9</color><scale>1.2</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/shaded_dot.png</href></Icon></IconStyle>
+      <LabelStyle><scale>0.9</scale></LabelStyle>
+    </Style>
+    <Style id="stress2">
+      <IconStyle><color>ffa68a4a</color><scale>1.2</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/shaded_dot.png</href></Icon></IconStyle>
+      <LabelStyle><scale>0.9</scale></LabelStyle>
+    </Style>
+    <Style id="stress3">
+      <IconStyle><color>ff634a17</color><scale>1.2</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/shaded_dot.png</href></Icon></IconStyle>
+      <LabelStyle><scale>0.9</scale></LabelStyle>
+    </Style>
+    
+    <Style id="compr1">
+      <IconStyle><color>ffecc3a8</color><scale>1.2</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/shaded_dot.png</href></Icon></IconStyle>
+      <LabelStyle><scale>0.9</scale></LabelStyle>
+    </Style>
+    <Style id="compr2">
+      <IconStyle><color>ffcc7747</color><scale>1.2</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/shaded_dot.png</href></Icon></IconStyle>
+      <LabelStyle><scale>0.9</scale></LabelStyle>
+    </Style>
+    <Style id="compr3">
+      <IconStyle><color>ff8a3513</color><scale>1.2</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/shaded_dot.png</href></Icon></IconStyle>
+      <LabelStyle><scale>0.9</scale></LabelStyle>
+    </Style>
+    
+    <Style id="seismicStyleINGV">
+      <IconStyle><color>ff4444ef</color><scale>1.3</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/target.png</href></Icon></IconStyle>
+      <LabelStyle><color>ff4444ef</color><scale>1.0</scale></LabelStyle>
+    </Style>
+    
+    <Style id="default">
+      <IconStyle><color>ff808080</color><scale>1.2</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/shaded_dot.png</href></Icon></IconStyle>
+      <LabelStyle><scale>0.9</scale></LabelStyle>
+    </Style>
+
+${placemarksStr}  </Document>
+</kml>`;
+
+      triggerDownload(kmlContent, "rilievi_sismici_luglio_2026.kml");
+      showToast("KML con colori generato!");
+    }
+
+    function triggerDownload(content, filename) {
+      const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
